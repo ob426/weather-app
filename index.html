@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather &amp; Activity Planner</title>
+  <meta name="description" content="A fast, accessible weather app with an explainable 'good time to run or swim?' planner. Built with plain HTML, CSS and JavaScript on Open-Meteo data.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1724" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%85%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to forecast</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <p class="brand"><span aria-hidden="true">⛅</span> Weather &amp; Activity Planner</p>
+      <div class="unit-toggles" role="group" aria-label="Units">
+        <div class="segmented" role="group" aria-label="Temperature unit">
+          <button type="button" data-unit-temp="C" aria-pressed="true">°C</button>
+          <button type="button" data-unit-temp="F" aria-pressed="false">°F</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Wind speed unit">
+          <button type="button" data-unit-wind="mph" aria-pressed="true">mph</button>
+          <button type="button" data-unit-wind="kmh" aria-pressed="false">km/h</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="search-panel" aria-label="Choose a location">
+      <form id="search-form" class="search-form" role="search" autocomplete="off">
+        <label for="search-input" class="search-label">Search for a town or city</label>
+        <div class="search-row">
+          <div class="combo">
+            <input id="search-input" type="text" inputmode="search" spellcheck="false"
+              placeholder="e.g. Exeter, Plymouth, Lisbon"
+              role="combobox" aria-autocomplete="list" aria-expanded="false"
+              aria-controls="search-results" aria-describedby="search-hint">
+            <ul id="search-results" class="search-results" role="listbox" aria-label="Matching places" hidden></ul>
+          </div>
+          <button type="button" id="locate-btn" class="btn btn-secondary">
+            <span aria-hidden="true">📍</span> Use my location
+          </button>
+        </div>
+        <p id="search-hint" class="hint">Type at least two letters, then use the arrow keys and Enter to choose.</p>
+        <p id="locate-message" class="locate-message" role="status"></p>
+        <p id="search-status" class="visually-hidden" aria-live="polite"></p>
+      </form>
+
+      <div id="recent" class="recent" hidden>
+        <h2 class="recent-title">Recent</h2>
+        <ul id="recent-list" class="chip-list"></ul>
+      </div>
+    </section>
+
+    <div id="offline-banner" class="banner banner-warn" role="status" hidden>
+      <span aria-hidden="true">📡</span> You are offline. The last forecast stays on screen; I'll refresh when you reconnect.
+    </div>
+
+    <main id="main" tabindex="-1">
+      <p id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+
+      <!-- Loading skeleton -->
+      <div id="loading" class="loading" hidden aria-hidden="true">
+        <div class="card skeleton sk-hero"></div>
+        <div class="grid-2">
+          <div class="card skeleton sk-block"></div>
+          <div class="card skeleton sk-block"></div>
+        </div>
+      </div>
+
+      <!-- Error state -->
+      <section id="error" class="card state-card" hidden aria-labelledby="error-title">
+        <p class="state-icon" aria-hidden="true">⚠️</p>
+        <h2 id="error-title">Couldn't load the forecast</h2>
+        <p id="error-message">Something went wrong.</p>
+        <button type="button" id="retry-btn" class="btn btn-primary">Try again</button>
+      </section>
+
+      <!-- Forecast -->
+      <div id="forecast" hidden>
+        <section class="card hero" aria-labelledby="place-name">
+          <div class="hero-main">
+            <div>
+              <h1 id="place-name" class="place-name">–</h1>
+              <p id="place-meta" class="muted"></p>
+            </div>
+            <div class="hero-now">
+              <span id="now-icon" class="now-icon" aria-hidden="true"></span>
+              <div>
+                <p id="now-temp" class="now-temp">–</p>
+                <p id="now-label" class="now-label"></p>
+              </div>
+            </div>
+          </div>
+          <dl id="now-details" class="stats"></dl>
+        </section>
+
+        <section class="card" aria-labelledby="hourly-title">
+          <div class="card-head">
+            <h2 id="hourly-title">Next hours</h2>
+            <div class="segmented small" role="group" aria-label="Chart range">
+              <button type="button" data-range="24" aria-pressed="true">24 h</button>
+              <button type="button" data-range="48" aria-pressed="false">48 h</button>
+            </div>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="swatch swatch-temp"></i> Temperature</span>
+            <span><i class="swatch swatch-rain"></i> Chance of rain</span>
+          </div>
+          <div id="chart" class="chart"></div>
+          <details class="table-details">
+            <summary>Show hourly data as a table</summary>
+            <div class="table-scroll">
+              <table id="hourly-table">
+                <caption class="visually-hidden">Hourly forecast</caption>
+                <thead><tr><th scope="col">Time</th><th scope="col">Conditions</th><th scope="col">Temp</th><th scope="col">Rain chance</th><th scope="col">Wind</th><th scope="col">UV</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <div class="grid-2">
+          <section class="card" aria-labelledby="planner-title">
+            <div class="card-head">
+              <h2 id="planner-title">Is it a good time to…?</h2>
+            </div>
+            <div class="segmented activity-switch" role="group" aria-label="Activity">
+              <button type="button" data-activity="run" aria-pressed="true"><span aria-hidden="true">🏃</span> Run</button>
+              <button type="button" data-activity="swim" aria-pressed="false"><span aria-hidden="true">🏊</span> Open-water swim</button>
+            </div>
+            <p id="planner-summary" class="planner-summary"></p>
+            <p class="hint planner-hint">Select an hour to see exactly why it scored that way.</p>
+            <ol id="planner-list" class="planner-list" aria-label="Hour-by-hour scores for the next 12 hours"></ol>
+
+            <details id="thresholds" class="thresholds">
+              <summary>Adjust my limits</summary>
+              <form id="threshold-form" class="threshold-form" novalidate>
+                <p class="hint">Every hour starts at 100 and loses points for each limit it breaks. Change the limits to suit you; they are saved on this device.</p>
+                <div class="field-grid">
+                  <label>Min “feels like” <span class="unit" data-unit-label="temp"></span>
+                    <input type="number" name="minTemp" step="1" inputmode="decimal"></label>
+                  <label>Max “feels like” <span class="unit" data-unit-label="temp"></span>
+                    <input type="number" name="maxTemp" step="1" inputmode="decimal"></label>
+                  <label>Max wind <span class="unit" data-unit-label="wind"></span>
+                    <input type="number" name="maxWind" step="1" min="0" inputmode="decimal"></label>
+                  <label>Max chance of rain <span class="unit">(%)</span>
+                    <input type="number" name="maxRain" step="5" min="0" max="100" inputmode="numeric"></label>
+                  <label>Max UV index
+                    <input type="number" name="maxUv" step="1" min="0" max="15" inputmode="numeric"></label>
+                </div>
+                <p id="threshold-errors" class="form-errors" role="alert"></p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Apply</button>
+                  <button type="button" id="threshold-reset" class="btn btn-secondary">Reset to defaults</button>
+                </div>
+              </form>
+            </details>
+
+            <p class="caution" role="note">
+              <strong>Use your own judgement.</strong> These scores come from a general forecast, not from
+              conditions at your spot. They cannot see water temperature, currents, tides, water quality or
+              your own health. For open water, never swim alone, check local guidance and lifeguard cover,
+              and get out if conditions change.
+            </p>
+          </section>
+
+          <section class="card" aria-labelledby="daily-title">
+            <h2 id="daily-title">7-day forecast</h2>
+            <ol id="daily-list" class="daily-list"></ol>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>, licensed under
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Place search by Open-Meteo geocoding (GeoNames).</p>
+      <p>Built by Olivia Bevan with plain HTML, CSS and JavaScript. <a href="tests.html">Run the unit tests</a> ·
+        <a href="https://github.com/ob426/weather-app">Source on GitHub</a></p>
+    </div>
+  </footer>
+</body>
+</html>
